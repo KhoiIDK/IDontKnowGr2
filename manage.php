@@ -1,12 +1,15 @@
 <?php
+// Start or resume the session and block unauthenticated access to the admin dashboard
 session_start();
 if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
     header("Location: login.php");
     exit();
 }
 
+// Load database configuration settings
 require_once("settings.php");
 
+// Connect to MySQL and stop execution with a safe message if connection fails
 $conn = @mysqli_connect($host, $user, $pwd, $sql_db);
 if (!$conn) {
     die("<p>Database connection failure: " . htmlspecialchars(mysqli_connect_error()) . "</p>");
@@ -15,7 +18,7 @@ if (!$conn) {
 $feedback_msg = "";
 $error_msg = "";
 
-// Whitelist cột cho phép sắp xếp để tránh SQL injection ở ORDER BY
+// Whitelist allowed sort columns to prevent SQL injection in the ORDER BY clause
 $allowed_sorts = [
     "eoi_number"   => "EOI Number",
     "job_ref_num"  => "Job Reference",
@@ -26,18 +29,21 @@ $allowed_sorts = [
     "state"        => "State"
 ];
 
+// Whitelist allowed EOI status values
 $allowed_statuses = ["New", "Current", "Final"];
 
+// Fall back to default sort field if the requested sort key is missing or invalid
 $sort_field = (isset($_GET['sort']) && array_key_exists($_GET['sort'], $allowed_sorts))
     ? $_GET['sort']
     : "eoi_number";
 
+// Read and sanitize GET filter inputs
 $filter_type = isset($_GET['filter_type']) ? $_GET['filter_type'] : "all";
 $job_ref_filter = isset($_GET['job_ref']) ? trim($_GET['job_ref']) : "";
 $first_name_filter = isset($_GET['first_name']) ? trim($_GET['first_name']) : "";
 $last_name_filter = isset($_GET['last_name']) ? trim($_GET['last_name']) : "";
 
-// Xử lý POST: Xóa EOI theo job_ref_num hoặc Cập nhật Status của một EOI
+// Handle POST actions: delete EOIs by job reference or update a single EOI's status
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $action = isset($_POST['action']) ? $_POST['action'] : "";
 
@@ -46,6 +52,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         if ($del_job_ref === "") {
             $error_msg = "Please enter a Job Reference Number to delete EOIs.";
         } else {
+            // Use a prepared statement to delete all EOIs matching the given job reference
             $del_stmt = mysqli_prepare($conn, "DELETE FROM `eoi` WHERE `job_ref_num` = ?");
             mysqli_stmt_bind_param($del_stmt, "s", $del_job_ref);
             if (mysqli_stmt_execute($del_stmt)) {
@@ -60,9 +67,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $eoi_num = isset($_POST['eoi_number']) ? (int)$_POST['eoi_number'] : 0;
         $new_status = isset($_POST['status']) ? trim($_POST['status']) : "";
 
+        // Validate EOI number and ensure status is one of the allowed values
         if ($eoi_num <= 0 || !in_array($new_status, $allowed_statuses, true)) {
             $error_msg = "Invalid EOI number or status value.";
         } else {
+            // Update status for the specific EOI record using bound parameters
             $upd_stmt = mysqli_prepare($conn, "UPDATE `eoi` SET `status` = ? WHERE `eoi_number` = ?");
             mysqli_stmt_bind_param($upd_stmt, "si", $new_status, $eoi_num);
             if (mysqli_stmt_execute($upd_stmt)) {
@@ -75,7 +84,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 }
 
-// Xây dựng truy vấn SELECT theo bộ lọc và cột sắp xếp
+// Build SELECT query dynamically based on filter criteria while collecting bound parameters
 $sql = "SELECT * FROM `eoi`";
 $params = [];
 $types = "";
@@ -101,8 +110,10 @@ if ($filter_type === "job_ref" && $job_ref_filter !== "") {
     }
 }
 
+// Append the whitelisted sort column safely
 $sql .= " ORDER BY `" . $sort_field . "` ASC";
 
+// Prepare and execute the query with bound parameters when filters are active
 $stmt = mysqli_prepare($conn, $sql);
 if (!empty($params)) {
     mysqli_stmt_bind_param($stmt, $types, ...$params);
@@ -110,6 +121,7 @@ if (!empty($params)) {
 mysqli_stmt_execute($stmt);
 $result = mysqli_stmt_get_result($stmt);
 
+// Render shared page header and navigation
 require_once("header.inc");
 ?>
 
@@ -120,6 +132,7 @@ require_once("header.inc");
         <a href="logout.php">Logout</a>
     </p>
 
+    <!-- Display feedback or error messages from POST actions -->
     <?php if ($feedback_msg !== ""): ?>
         <p style="color: #15803d; font-weight: bold;"><?php echo $feedback_msg; ?></p>
     <?php endif; ?>
@@ -131,7 +144,7 @@ require_once("header.inc");
     <section>
         <h2>Query &amp; Filter EOIs</h2>
 
-        <!-- 1. List all + Sort field -->
+        <!-- 1. List all EOIs with sort field selection -->
         <form method="GET" action="manage.php">
             <input type="hidden" name="filter_type" value="all">
             <p>
@@ -147,7 +160,7 @@ require_once("header.inc");
             </p>
         </form>
 
-        <!-- 2. List by job reference -->
+        <!-- 2. Filter EOIs by Job Reference Number -->
         <form method="GET" action="manage.php">
             <input type="hidden" name="filter_type" value="job_ref">
             <p>
@@ -165,7 +178,7 @@ require_once("header.inc");
             </p>
         </form>
 
-        <!-- 3. List by first name, last name, or both -->
+        <!-- 3. Search EOIs by applicant first name, last name, or both -->
         <form method="GET" action="manage.php">
             <input type="hidden" name="filter_type" value="applicant">
             <p>
@@ -185,7 +198,7 @@ require_once("header.inc");
             </p>
         </form>
 
-        <!-- 4. Delete all EOIs by job reference -->
+        <!-- 4. Delete all EOIs matching a given Job Reference Number -->
         <form method="POST" action="manage.php">
             <input type="hidden" name="action" value="delete_by_job">
             <p>
@@ -215,6 +228,7 @@ require_once("header.inc");
                     </tr>
                 </thead>
                 <tbody>
+                    <!-- Render each matching EOI row and escape values to prevent XSS -->
                     <?php while ($row = mysqli_fetch_assoc($result)): ?>
                         <tr>
                             <td><?php echo htmlspecialchars($row['eoi_number']); ?></td>
@@ -240,7 +254,7 @@ require_once("header.inc");
                                 ?>
                             </td>
                             <td>
-                                <!-- 5. Change an EOI Status -->
+                                <!-- 5. Update status for an individual EOI record -->
                                 <form method="POST" action="manage.php">
                                     <input type="hidden" name="action" value="update_status">
                                     <input type="hidden" name="eoi_number" value="<?php echo (int)$row['eoi_number']; ?>">
@@ -265,6 +279,7 @@ require_once("header.inc");
 </main>
 
 <?php
+// Close prepared statement, database connection, and render shared footer
 mysqli_stmt_close($stmt);
 mysqli_close($conn);
 require_once("footer.inc");
