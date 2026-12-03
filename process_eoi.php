@@ -86,8 +86,8 @@ $valid_states = array("VIC", "NSW", "QLD", "NT", "WA", "SA", "TAS", "ACT");
 if (!in_array($state, $valid_states, true)) {
     $errors[] = "Please select a valid state or territory.";
 }
-if (!preg_match('/\A[0-9]{4}\z/', $postcode)) {
-    $errors[] = "Postcode must contain exactly 4 digits.";
+if (!preg_match('/\A[0-9]+\z/', $postcode)) {
+    $errors[] = "Postcode must be a digits.";
 }
 if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) {
     $errors[] = "Email must be a valid email address of no more than 100 characters.";
@@ -101,8 +101,8 @@ if (!in_array($gender, $valid_genders, true)) {
     $errors[] = "Please select a valid gender option.";
 }
 // The existing form permits letters, digits and internal spaces in a five-character reference.
-if (!preg_match('/\A[a-zA-Z0-9 ]{5}\z/', $job_ref_num)) {
-    $errors[] = "Job reference number must contain exactly 5 letters, digits or internal spaces.";
+if (!preg_match('/\A[a-zA-Z0-9]+(?: +[a-zA-Z0-9]+)*\z/', $job_ref_num)) {
+    $errors[] = "Job reference number must be a digits or internal spaces.";
 }
 
 // 4. Skills are optional; validate every selected value before joining the list.
