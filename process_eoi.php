@@ -54,10 +54,10 @@ if (count(array_intersect($form_fields, array_keys($_POST))) === 0) {
 }
 
 // 3. Validate the rules in apply.php and the storage limits in eoi.sql.
-if (!preg_match('/\A[a-zA-Z]{1,20}\z/', $first_name)) {
+if (!preg_match('/\A[a-zA-Z ]{1,20}\z/', $first_name)) {
     $errors[] = "First name is required and must contain 1 to 20 letters (A-Z) only.";
 }
-if (!preg_match('/\A[a-zA-Z]{1,20}\z/', $last_name)) {
+if (!preg_match('/\A[a-zA-Z ]{1,20}\z/', $last_name)) {
     $errors[] = "Last name is required and must contain 1 to 20 letters (A-Z) only.";
 }
 
