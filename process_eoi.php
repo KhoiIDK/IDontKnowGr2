@@ -71,6 +71,17 @@ if (!preg_match('/\A[0-9]{2}\/[0-9]{2}\/[0-9]{4}\z/', $dob)) {
     } else {
         // Keep the existing group's YYYY-MM-DD convention for its VARCHAR(10) column.
         $dob_database = $date[2] . "-" . $date[1] . "-" . $date[0];
+
+        // Assume a minimum age of 18; no age requirement is supplied in the repository.
+        $age = (int)date("Y") - (int)$date[2];
+        if (date("md") < $date[1] . $date[0]) {
+            $age--;
+        }
+        if ($dob_database > date("Y-m-d")) {
+            $errors[] = "Date of birth must not be in the future.";
+        } elseif ($age < 18) {
+            $errors[] = "You must be at least 18 years old to apply.";
+        }
     }
 }
 
@@ -86,8 +97,8 @@ $valid_states = array("VIC", "NSW", "QLD", "NT", "WA", "SA", "TAS", "ACT");
 if (!in_array($state, $valid_states, true)) {
     $errors[] = "Please select a valid state or territory.";
 }
-if (!preg_match('/\A[0-9]+\z/', $postcode)) {
-    $errors[] = "Postcode must be a digits.";
+if (!preg_match('/\A[0-9]{4}\z/', $postcode)) {
+    $errors[] = "Postcode must contain exactly 4 digits.";
 }
 if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) {
     $errors[] = "Email must be a valid email address of no more than 100 characters.";
@@ -101,8 +112,8 @@ if (!in_array($gender, $valid_genders, true)) {
     $errors[] = "Please select a valid gender option.";
 }
 // The existing form permits letters, digits and internal spaces in a five-character reference.
-if (!preg_match('/\A[a-zA-Z0-9]+(?: +[a-zA-Z0-9]+)*\z/', $job_ref_num)) {
-    $errors[] = "Job reference number must be a digits or internal spaces.";
+if (!preg_match('/\A[a-zA-Z0-9][a-zA-Z0-9 ]{3}[a-zA-Z0-9]\z/', $job_ref_num)) {
+    $errors[] = "Job reference number must contain exactly 5 characters: letters, digits or internal spaces only.";
 }
 
 // 4. Skills are optional; validate every selected value before joining the list.
